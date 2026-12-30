@@ -1,45 +1,45 @@
 # SplitEase Tech Stack
 
-SplitEase is a modern, high-performance full-stack web application built with the latest technologies. Below is a comprehensive breakdown of the entire technology stack powering the application.
+SplitEase is a MERN application: **MongoDB**, **Express.js**, **React.js**, and **Node.js**, written in TypeScript.
 
 ---
 
-## 🎨 Frontend Stack
+## Frontend
 
-The frontend is a highly interactive Single Page Application (SPA) focused on smooth animations and a premium user experience.
+- **React 19** — single-page UI for the landing page, auth, dashboard, groups, expenses, settlements, CSV import, anomalies, and timeline.
+- **TypeScript** — strict typing for UI state and API data contracts (`src/db.ts`).
+- **Vite** — dev server and production build; proxies `/api` to `http://localhost:5001`.
+- **Tailwind CSS v4** — utility-first styling with the `@tailwindcss/vite` plugin.
+- **Framer Motion** — animations and transitions.
+- **Lucide React** — icons.
+- **Lenis** — smooth scrolling on the landing page.
+- **PapaParse** — client-side CSV parsing for expense import.
+- **Firebase Auth** — Google, phone, and email/password flows when real Firebase keys are configured; falls back to a local mock-auth mode with placeholder keys.
 
-### Core Architecture
-- **React (v19)**: The core UI library used for building interactive components.
-- **TypeScript**: Provides strict static typing for enhanced developer experience and fewer runtime errors.
-- **Vite (v8)**: An ultra-fast, next-generation build tool and development server that replaces older tools like Webpack.
+## Backend (`server/`)
 
-### Styling & UI
-- **Tailwind CSS (v4)**: The latest version of the utility-first CSS framework. We use the brand new `@tailwindcss/vite` plugin for lightning-fast compilation and zero-config styling.
-- **Framer Motion**: The industry-standard animation library for React. Powers all the complex layout transitions, modal pop-ups, and interactive micro-animations (like the hovering avatars and expanding cards).
-- **Lucide React**: A beautiful, clean open-source icon library.
-- **Lenis**: A lightweight smooth-scrolling library that gives the entire homepage a premium, buttery-smooth scrolling physics effect.
+- **Node.js** — JavaScript runtime (developed on Node 24).
+- **Express 4** — REST API, split into route modules mounted from `src/app.ts`.
+- **TypeScript** — compiled with `tsc` to `server/dist`.
+- **MongoDB + Mongoose 9** — document storage with 9 models in `server/src/models/index.ts`: `User`, `Group`, `Expense`, `AuditLog`, `Settlement`, `GroupMembership`, `ExpenseSplit`, `ImportReport`, `Anomaly`. Each collection uses the application's string id as `_id`.
+- **Authentication** — Firebase ID tokens verified with JWT/JWKS in production; `Bearer mock-token-<uid>` tokens are accepted only when `ALLOW_MOCK_AUTH=true`.
+- **Validation and errors** — typed helpers in `src/utils/validation.ts`, `HttpError` + `asyncHandler` in `src/utils/http.ts`, and a central JSON error handler in `src/middleware/error.ts`.
+- **Access control** — `assertGroupAccess` checks that the user owns a group or is a listed member.
+- **Audit logging** — `writeAuditLog` appends entries for expense, settlement, import, and split changes.
+- **CORS / Dotenv** — cross-origin requests for the SPA and environment configuration.
 
-### Data Processing & Integration
-- **PapaParse**: Used for lightning-fast, client-side parsing of CSV files (used in the "Import Expenses" feature).
-- **Firebase**: Originally integrated for authentication scaffolding, though the current application logic uses a sophisticated custom mock-backend flow for rapid local development.
+## Testing
 
----
+- **Vitest** — test runner.
+- **Supertest** — HTTP assertions against the Express app from `createApp()`.
+- **mongodb-memory-server** — temporary MongoDB instance for integration tests; no external database is needed to run tests.
 
-## ⚙️ Backend Stack
+## Hosting
 
-The backend is a robust API server designed to handle user data, complex group splitting logic, and secure authentication.
+- **Freebuff Sites** — serves the built React frontend (`worker.js` + `freebuff-site.json`). Static assets and edge Workers only; the Express/MongoDB API runs separately.
+- **Vercel** — earlier static frontend deployment.
+- **API** — needs a Node host (for example Render, Railway, or Fly.io) plus a MongoDB database (local or MongoDB Atlas).
 
-### Core Architecture
-- **Node.js**: The Javascript runtime environment.
-- **Express**: A fast, unopinionated web framework for Node.js used to build the REST API endpoints.
-- **TypeScript**: Used on the backend to share types with the frontend and ensure data integrity across the network boundary.
+## History note
 
-### Database Layer
-- **PostgreSQL (`pg` driver)**: The primary, production-grade relational database currently powering the backend. It enforces strict data integrity (like Foreign Keys) to ensure expense records are never orphaned.
-- **SQLite (`sqlite3` driver)**: The legacy database originally used for local prototyping before the migration to Postgres.
-
-### Security & Utilities
-- **JSON Web Token (`jsonwebtoken`)**: Used for creating and verifying secure, stateless authentication tokens.
-- **JWKS-RSA**: Used for retrieving RSA signing keys to verify JWTs securely.
-- **CORS**: Middleware used to allow the frontend to securely make API requests to the backend server.
-- **Dotenv**: Manages sensitive environment variables (like the `DATABASE_URL` connection string).
+Earlier versions of this project used SQLite and then PostgreSQL (`pg`). The backend was migrated to MongoDB with Mongoose to meet the MERN stack requirement; see [DECISIONS.md](DECISIONS.md).

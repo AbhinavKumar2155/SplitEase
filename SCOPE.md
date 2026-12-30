@@ -2,89 +2,56 @@
 
 ## Anomaly Log
 
-The core requirement of the `SplitEase` application revolves around robust ingestion of user-uploaded expense CSVs. Because user data is notoriously messy, the application implements a dedicated anomaly detection engine during the parsing phase. 
+The core requirement of `SplitEase` is robust ingestion of user-uploaded expense CSVs. Because user data is messy, the app runs anomaly detection during parsing.
 
-Every problem found in the CSV is logged and either automatically handled or presented to the user for manual review.
+Every problem found in the CSV is logged and either handled automatically or presented to the user for review.
 
 | CSV Problem | How Handled | Action Taken |
 | :--- | :--- | :--- |
 | **Missing Amount** | Automatic | The row is flagged as an anomaly, assigned an amount of `0.00`, and marked `Requires Review`. |
-| **Negative Amount** | Automatic | Converted to its absolute (positive) value. Logged in the Anomaly report as `Absolute Value Applied`. |
-| **Missing Currency** | Automatic | Defaults to `USD`. Logged in the Anomaly report as `Defaulted to USD`. |
-| **Unrecognized Split Type** | Automatic | Defaults to `equal`. Logged in the Anomaly report as `Defaulted to Equal`. |
+| **Negative Amount** | Automatic | Converted to its absolute (positive) value. Logged in the anomaly report as `Absolute Value Applied`. |
+| **Missing Currency** | Automatic | Defaults to `USD`. Logged as `Defaulted to USD`. |
+| **Unrecognized Split Type** | Automatic | Defaults to `equal`. Logged as `Defaulted to Equal`. |
 | **Malformed Date** | Automatic | Falls back to the current system date. Logged as `Defaulted to Current Date`. |
-| **Missing Payer Name** | Manual | The row is imported but flagged in the Dashboard. The user must manually assign the payer in the UI before settlement calculation. |
+| **Missing Payer Name** | Manual | The row is imported but flagged in the dashboard. The user must assign the payer in the UI before settlement calculation. |
 
-## Database Schema
+## Database (MongoDB)
 
-The application utilizes a relational **PostgreSQL** database to ensure strict referential integrity (e.g., expenses cannot exist without a valid group).
+The backend uses **MongoDB** with **Mongoose** (`server/src/models/index.ts`). Every collection uses the application's own string id as MongoDB `_id`, so API ids are stable and create/update is one upsert.
 
 ### 1. `users`
-Stores registered user profiles.
-- `uid` (VARCHAR, Primary Key)
-- `first_name` (VARCHAR)
-- `last_name` (VARCHAR)
-- `email` (VARCHAR)
-- `phone` (VARCHAR)
-- `avatar` (VARCHAR)
+- `_id` — Firebase uid (or mock uid)
+- `firstName`, `lastName`, `email`, `phone`, `avatar`
 
 ### 2. `groups`
-Stores shared workspaces where expenses occur.
-- `id` (VARCHAR, Primary Key)
-- `name` (VARCHAR, Not Null)
-- `members` (TEXT Array)
-- `icon` (VARCHAR)
-- `description` (TEXT)
-- `owner_uid` (VARCHAR, Foreign Key -> `users.uid`)
-- `currency` (VARCHAR)
+- `_id` — group id
+- `name`, `members` (array of member identifiers), `icon`, `description`, `currency`
+- `ownerUid` (indexed) — owning user's uid
 
-### 3. `group_memberships`
-Tracks when users join or leave specific groups.
-- `id` (VARCHAR, Primary Key)
-- `group_id` (VARCHAR, Foreign Key -> `groups.id`)
-- `user_uid` (VARCHAR)
-- `joined_at` (VARCHAR)
-- `left_at` (VARCHAR)
+### 3. `expenses`
+- `_id`, `groupId` (indexed), `description`, `amount`, `paidBy`, `splitType`, `date`, `category`, `currency`, `exchangeRate`, `isAnomaly`, `importId`
+- Index: `{ groupId: 1, date: -1 }` for listing group expenses newest first
 
-### 4. `expenses`
-The core entity representing a single transaction.
-- `id` (VARCHAR, Primary Key)
-- `group_id` (VARCHAR, Foreign Key -> `groups.id`)
-- `description` (VARCHAR)
-- `amount` (NUMERIC)
-- `paid_by` (VARCHAR)
-- `split_type` (VARCHAR)
-- `date` (VARCHAR)
-- `category` (VARCHAR)
-- `currency` (VARCHAR)
-- `exchange_rate` (NUMERIC)
-- `is_anomaly` (BOOLEAN)
-- `import_id` (VARCHAR)
+### 4. `auditlogs`
+- `_id`, `entityId` (group or expense id, indexed), `action`, `userUid`, `timestamp`, `details`
 
-### 5. `expense_splits`
-Represents how an expense is divided among group members.
-- `id` (VARCHAR, Primary Key)
-- `expense_id` (VARCHAR, Foreign Key -> `expenses.id`)
-- `user_uid` (VARCHAR)
-- `amount` (NUMERIC)
-- `type` (VARCHAR)
+### 5. `settlements`
+- `_id`, `groupId` (indexed), `paidBy`, `paidTo`, `amount`, `method`, `status`, `date`
 
-### 6. `settlements`
-Tracks payments made between users to clear balances.
-- `id` (VARCHAR, Primary Key)
-- `group_id` (VARCHAR, Foreign Key -> `groups.id`)
-- `paid_by` (VARCHAR)
-- `paid_to` (VARCHAR)
-- `amount` (NUMERIC)
-- `method` (VARCHAR)
-- `status` (VARCHAR)
-- `date` (VARCHAR)
+### 6. `groupmemberships`
+- `_id` = `<groupId>:<userUid>`, `groupId` (indexed), `userUid`, `joinedAt`, `leftAt`
+- Upserted per group and user, so a member has one membership record
 
-### 7. `import_reports` & `anomalies`
-Stores metadata regarding bulk CSV imports and their associated data issues.
-- **`import_reports`**: `id`, `group_id`, `date`, `rows_imported`, `issues_fixed`, `status`
-- **`anomalies`**: `id`, `import_id`, `row_number`, `issue_type`, `original_value`, `action_taken`, `final_status`
+### 7. `expensesplits`
+- `_id`, `expenseId` (indexed), `userUid`, `amount`, `type`
+- Read by the timeline feature; no public API creates splits yet (a known limitation)
 
-### 8. `audit_logs`
-An append-only table to track changes for expense traceability.
-- `id`, `entity_id`, `action`, `user_uid`, `timestamp`, `details`
+### 8. `importreports`
+- `_id`, `groupId` (indexed), `date`, `rowsImported`, `issuesFixed`, `status`
+
+### 9. `anomalies`
+- `_id`, `importId` (indexed), `rowNumber`, `issueType`, `originalValue`, `actionTaken`, `finalStatus`
+
+### Referential behaviour
+
+MongoDB does not enforce foreign keys. Group-scoped routes call `assertGroupAccess` before reading or writing, and `DELETE /api/groups/:id` removes the group's expenses, splits, import reports, anomalies, settlements, memberships, and audit logs in application code. See [DECISIONS.md](DECISIONS.md).

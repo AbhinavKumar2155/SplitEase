@@ -3,28 +3,70 @@
 This document records the significant architectural and technical decisions made during the development of `SplitEase`.
 
 ## 1. Framework Choice: React 19 + Vite vs Next.js
-**Decision:** We chose to build the frontend as a pure Single Page Application (SPA) using React 19 and Vite, explicitly deciding against a Server-Side Rendered (SSR) framework like Next.js.
-**Options Considered:** Next.js (App Router), React + Vite.
-**Why Chosen:** 
-- `SplitEase` is a highly interactive application where the core experience relies on complex dashboard UI manipulation, heavy animations (Framer Motion), and client-side CSV parsing.
-- Next.js SSR provides no tangible benefit for a logged-in dashboard app (SEO is irrelevant behind a login wall).
-- Vite provides significantly faster local HMR (Hot Module Replacement) and compilation times, allowing for rapid iteration during the prototyping phase.
 
-## 2. Database Evolution: SQLite to PostgreSQL
-**Decision:** We transitioned the backend database from SQLite to PostgreSQL.
-**Options Considered:** Staying with SQLite, moving to MongoDB, migrating to PostgreSQL.
+**Decision:** Build the frontend as a Single Page Application with React 19 and Vite rather than an SSR framework.
+
+**Options Considered:** Next.js (App Router), React + Vite.
+
 **Why Chosen:**
-- Initial prototyping was done using a local SQLite file (`database.sqlite`) because it required zero setup and allowed us to build out the API endpoints immediately.
-- However, as the application grew to manage complex group finances, **referential data integrity** became paramount. SQLite allows for relaxed foreign-key constraints by default. During our data migration script, we discovered 82 orphaned expenses attached to deleted groups that SQLite had allowed.
-- We migrated to PostgreSQL because it strictly enforces Foreign Keys, preventing database corruption, and it is the industry standard for deploying robust applications to cloud platforms (like Render or Heroku) where local SQLite files would be wiped on server restarts.
+- SplitEase is a highly interactive app: dashboard UI, heavy animations (Framer Motion), and client-side CSV parsing.
+- SSR provides no benefit for a logged-in dashboard app.
+- Vite gives fast local HMR and simple static deployment.
+
+## 2. Database Evolution: SQLite → PostgreSQL → MongoDB
+
+**Decision:** Use MongoDB with Mongoose as the current and final database for this project.
+
+**Options Considered:** SQLite, PostgreSQL, MongoDB.
+
+**Why Chosen:**
+- Early prototypes used SQLite because it needed no setup. As group finances grew, SQLite's weak foreign-key enforcement caused orphaned expense rows, so the project moved to PostgreSQL.
+- The MERN stack requirement (MongoDB, Express, React, Node) then required a move to MongoDB. Mongoose models now define the schema in code, with validation, defaults, and indexes.
+- Each document uses the application's own string id as MongoDB `_id`. That keeps API ids stable and turns create/update into a single upsert.
+- Collections: `users`, `groups`, `expenses`, `auditlogs`, `settlements`, `groupmemberships`, `expensesplits`, `importreports`, `anomalies`.
+- Cascade behaviour that SQL foreign keys gave for free (deleting a group deletes its expenses, splits, reports, anomalies, settlements, memberships, and logs) is done explicitly in the group delete route.
+
+**Trade-off:** MongoDB has no multi-document foreign keys by default, so referential checks live in route code and tests. The group delete route handles cleanup, and group-scoped routes verify group access before reading or writing.
 
 ## 3. CSV Anomaly Handling Strategy
-**Decision:** We chose a "Non-Blocking Import with Flagging" strategy over a "Strict Rejection" strategy.
+
+**Decision:** Use non-blocking import with flagging instead of strict rejection or silent correction.
+
 **Options Considered:**
-- **Strict Rejection:** If a CSV has errors, reject the whole file and make the user fix it.
-- **Silent Correction:** The system automatically fixes errors (e.g. converting negative numbers) without telling the user.
-- **Non-Blocking Flagging:** Ingest everything, fix what can be safely inferred, and present an "Anomaly Dashboard" to the user to review the changes.
+- **Strict Rejection:** reject the whole file if any row has an error.
+- **Silent Correction:** fix errors automatically without telling the user.
+- **Non-Blocking Flagging (chosen):** ingest valid rows, fix what can be safely inferred, and show an anomaly dashboard/import report.
+
 **Why Chosen:**
-- Financial data from bank exports is notoriously messy. Rejecting the file frustrates users.
-- Silent correction is dangerous for financial applications where trust is critical.
-- Flagging anomalies strikes the perfect balance: it allows the user to import their data immediately, but maintains absolute transparency by explicitly showing them an Audit Log/Import Report of exactly what the system modified.
+- Financial exports are messy; rejecting the file frustrates users.
+- Silent correction is dangerous for financial data.
+- Flagging lets users import now while keeping a clear record of every change.
+
+## 4. Backend Structure and Error Handling
+
+**Decision:** Split the Express backend into `app.ts`, route modules, models, middleware, and utilities; validate every request; return JSON errors from one error handler.
+
+**Why Chosen:**
+- The original API lived in one 610-line file with repeated SQL blocks and raw `err.message` responses.
+- A `createApp()` factory lets tests run the real app without opening a port.
+- Validation helpers reject bad input with `400` and clear messages. Unknown routes return `404` JSON, malformed JSON returns `400`, duplicate ids return `409`, and unexpected errors return a generic `500` without leaking internals.
+- Group routes check ownership or membership through `assertGroupAccess`.
+
+**Trade-off:** Write routes use upserts and clear dependent collections in application code rather than multi-document transactions. A standalone local MongoDB does not support transactions, so the code keeps operations idempotent and covered by tests.
+
+## 5. Authentication: Firebase Tokens plus Guarded Mock Mode
+
+**Decision:** Verify Firebase ID tokens in production and accept `mock-token-<uid>` only when `ALLOW_MOCK_AUTH=true`.
+
+**Why Chosen:**
+- The frontend runs in mock-auth mode when Firebase keys are placeholders, which is useful for local development and demos.
+- The first version accepted any mock token in every environment, letting anyone impersonate any user id. Gating it behind an explicit environment flag closes that hole while keeping local development simple.
+
+## 6. Deployment: Static Frontend on Freebuff, Separate Node API
+
+**Decision:** Deploy the built React frontend to Freebuff Sites and keep the Express + MongoDB API as a separately hosted Node process.
+
+**Why Chosen:**
+- Freebuff Sites hosts static assets and edge Workers only; it cannot run Express/Node servers, MongoDB, or persistent processes.
+- The site's Worker serves the Vite `dist/` assets and answers `/api/*` with a JSON `503` so the SPA never mistakes an HTML fallback for an API response.
+- When the API is hosted elsewhere, setting `VITE_API_URL` points the frontend at it.
