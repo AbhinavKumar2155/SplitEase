@@ -12,7 +12,6 @@ A simple shared-expense app for friends, roommates, teams, and travel groups.
 [![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose_9-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](https://www.mongodb.com)
 [![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 
-**[Try the app →](https://splitease-ashen.vercel.app)**
 
 </div>
 
