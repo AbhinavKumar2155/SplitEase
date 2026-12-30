@@ -38,7 +38,7 @@ It is a **MERN-stack** app (MongoDB, Express, React, Node.js). The live demo run
 | 🔐 | **Auth** | Firebase ID token verification in production, or mock tokens for local development. |
 | 🎨 | **Polished UI** | React 19, Tailwind CSS v4, Framer Motion, and Lenis smooth scrolling. |
 
-![Sign up screen](docs/screenshots/signup.png)
+![Sign up screen](https://github.com/user-attachments/assets/48b6f057-cbac-47f9-bd9b-5ccd767802b1)
 
 ## 🚀 Quick start
 
