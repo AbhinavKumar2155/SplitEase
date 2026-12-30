@@ -6,7 +6,7 @@
 
 A simple shared-expense app for friends, roommates, teams, and travel groups.
 
-[![Live Demo](https://img.shields.io/badge/🚀_Live_Demo-splitease-ashen.vercel.app-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://splitease-ashen.vercel.app)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-splitease--ashen.vercel.app-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://splitease-ashen.vercel.app)
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev)
 [![Node.js](https://img.shields.io/badge/Node.js-20+-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose_9-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](https://www.mongodb.com)
