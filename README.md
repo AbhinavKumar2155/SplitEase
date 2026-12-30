@@ -15,7 +15,7 @@ A simple shared-expense app for friends, roommates, teams, and travel groups.
 
 </div>
 
-![SplitEase landing page](docs/screenshots/landing.png)
+![SplitEase landing page](https://github.com/user-attachments/assets/138062da-09ef-496b-89ae-0249583941dc)
 
 ## 👋 What is SplitEase?
 
