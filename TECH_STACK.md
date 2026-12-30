@@ -36,8 +36,8 @@ SplitEase is a MERN application: **MongoDB**, **Express.js**, **React.js**, and 
 
 ## Hosting
 
-- **Freebuff Sites** — serves the built React frontend (`worker.js` + `freebuff-site.json`). Static assets and edge Workers only; the Express/MongoDB API runs separately.
-- **Vercel** — earlier static frontend deployment.
+- **Freebuff Sites** — serves the built React frontend and the live `/api` routes (`worker.js` + `freebuff-site.json`) with a D1 database bound as `DB`. The Express/MongoDB API in `server/` runs locally or on a Node host.
+- **Vercel** — live deployment at https://splitease-ashen.vercel.app. Serves the Vite build and proxies `/api/*` through `api/index.js` to the Freebuff Worker API.
 - **API** — needs a Node host (for example Render, Railway, or Fly.io) plus a MongoDB database (local or MongoDB Atlas).
 
 ## History note

@@ -4,11 +4,12 @@
 
 SplitEase is a MERN-stack shared expense app for friends, roommates, teams, and travel groups. It records shared expenses, splits them in several ways, tracks who owes whom, imports bank/CSV exports with anomaly handling, and records settlements.
 
-**Live frontend demo (Freebuff):** https://splitease-m14yuv.freebuff.site
-**Preview deployment:** https://splitease-m14yuv-preview.freebuff.site
-**Earlier frontend deployment (Vercel):** https://split-ease-navy.vercel.app
+**Live deployment (Vercel):** https://splitease-ashen.vercel.app
+**Live deployment (Freebuff):** https://splitease-m14yuv.freebuff.site
+**Preview deployment (Freebuff):** https://splitease-m14yuv-preview.freebuff.site
+**Earlier frontend deployment (Vercel, no API):** https://split-ease-navy.vercel.app
 
-> **Hosting note:** the Freebuff sites serve the built React frontend. The Express + MongoDB API is a separate Node process and is not hosted there, so data routes return `503` on the static site. Run the API locally or on any Node host and set `VITE_API_URL` (see [Deployment](#deployment)).
+> **Hosting note:** the Freebuff sites serve the React frontend and a serverless API in `worker.js` backed by the site's Freebuff D1 database. The Vercel deployment serves the same frontend and forwards `/api/*` to that API through `api/index.js`. Sign-up, login, groups, expenses, settlements, anomalies, and timeline features work on both live URLs. The Express + MongoDB API in `server/` remains the local MERN backend (see [Deployment](#deployment)).
 
 ![SplitEase landing page](docs/screenshots/landing.png)
 
@@ -41,7 +42,7 @@ Splitting shared costs by hand leads to mistakes and awkward follow-ups. Bank an
 | **Node.js** | Node.js runtime for the API; TypeScript throughout |
 | Auth | Firebase ID tokens (RS256 / JWKS) in production; mock tokens only when explicitly enabled |
 | Testing | Vitest + Supertest + `mongodb-memory-server` (18 API integration tests) |
-| Hosting | Frontend on Freebuff Sites (static Worker + assets); API needs a Node host |
+| Hosting | Freebuff Sites (Worker + assets + D1 API for the live URL); Express + MongoDB for local/Node hosting |
 
 More detail: [TECH_STACK.md](TECH_STACK.md). Data model and CSV rules: [SCOPE.md](SCOPE.md). Decisions: [DECISIONS.md](DECISIONS.md).
 
@@ -95,7 +96,7 @@ SplitEase/
 │   ├── .env.example             documented environment variables
 │   └── package.json
 ├── docs/screenshots/            README screenshots
-├── worker.js                    Freebuff Sites static-asset Worker
+├── worker.js                    Freebuff Sites Worker: static assets + D1-backed /api routes
 ├── freebuff-site.json           Freebuff Sites manifest
 └── vite.config.ts               dev proxy /api → http://localhost:5001
 ```
@@ -218,21 +219,29 @@ Result on the last run: **18 passed**.
 
 Production: **https://splitease-m14yuv.freebuff.site** · Preview: **https://splitease-m14yuv-preview.freebuff.site**
 
-The site is a static Worker (`worker.js`) that serves the Vite build (`dist/`) through `env.ASSETS.fetch(request)`, declared in `freebuff-site.json`. API paths on this static host return JSON `503` so the UI never receives an HTML fallback for an API call.
+The site Worker (`worker.js`) serves the Vite build (`dist/`) through `env.ASSETS.fetch(request)` and handles all `/api/*` routes. Because Freebuff Sites cannot run Express or MongoDB, `worker.js` contains a compatible serverless API that uses the site's D1 database (`env.DB`) and accepts the mock tokens the frontend sends in mock-auth mode. Tables are created automatically on the first API request.
 
-To deploy again with the Freebuff Sites CLI or Freebuff Desktop, build the frontend first (`npm run build`) and deploy `freebuff-site.json`.
+To deploy again with the Freebuff Sites CLI or Freebuff Desktop, build the frontend first (`npm run build`) and deploy `freebuff-site.json` with D1 storage added as `DB` to both environments.
 
-### API hosting
+### API hosting (Express + MongoDB)
 
-Freebuff Sites cannot run Express or MongoDB. To make the deployed frontend fully functional, host `server/` on a Node host (for example Render, Railway, or Fly.io) with a MongoDB Atlas `MONGODB_URI`, then set `VITE_API_URL` to that API URL in the frontend build and redeploy.
+To use the Express + MongoDB API instead of the Worker API, host `server/` on a Node host (for example Render, Railway, or Fly.io) with a MongoDB Atlas `MONGODB_URI`, then set `VITE_API_URL` to that API URL in the frontend build and redeploy.
 
-### Earlier Vercel frontend
+### Vercel deployment
 
-https://split-ease-navy.vercel.app still serves the same frontend build as a static deployment without the API.
+Production: **https://splitease-ashen.vercel.app** (project `splitease` under `abhinavkumar2155s-projects`).
+
+- `vercel.json` builds the Vite app to `dist/`, rewrites `/api/*` to the Vercel Function, and rewrites other routes to `index.html` for the single-page app.
+- `api/index.js` is a Vercel Function that proxies `/api/*` (method, headers, body, query) to `https://splitease-m14yuv.freebuff.site`, because Vercel cannot reach the local Express + MongoDB server.
+- Deploy again from the project root with `npx vercel deploy --prod`.
+
+The earlier link https://split-ease-navy.vercel.app is an old static deployment without an API.
 
 ## Known limitations
 
-- **Static demo:** the Freebuff and Vercel links host only the React frontend; expense/group data requires the separately hosted Express + MongoDB API.
+- **Two API implementations:** the live Freebuff URL uses the D1-backed Worker API in `worker.js`; local/Node hosting uses the Express + MongoDB API in `server/`. The Vercel deployment proxies `/api/*` to the Freebuff Worker API. Keep route changes in sync between both backends.
+- **Live auth uses mock tokens:** the live frontend is in mock-auth mode, so accounts exist in browser `localStorage` and the Worker accepts `mock-token-<uid>`. Real auth needs Firebase keys and token verification.
+- **Vercel depends on Freebuff API:** Vercel data calls are forwarded to the Freebuff Worker API; if that site is offline, the Vercel API proxy returns errors.
 - **Expense splits have no write API:** the timeline conflict/proration features read `expensesplits`, but no endpoint creates them; tests seed splits directly. Splitting logic in the UI is derived on the client.
 - **Mock auth is per-browser:** mock users live in `localStorage`; clearing storage loses the mock session. Real deployments should use Firebase auth and leave `ALLOW_MOCK_AUTH` unset.
 - **Firebase placeholders:** the frontend ships with placeholder Firebase keys, so production auth is not configured in this repository.

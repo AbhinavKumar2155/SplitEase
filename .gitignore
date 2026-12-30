@@ -29,3 +29,6 @@ server/database.sqlite.backup
 .env
 .env.*
 !.env.example
+
+.vercel
+.env*

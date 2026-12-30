@@ -62,11 +62,13 @@ This document records the significant architectural and technical decisions made
 - The frontend runs in mock-auth mode when Firebase keys are placeholders, which is useful for local development and demos.
 - The first version accepted any mock token in every environment, letting anyone impersonate any user id. Gating it behind an explicit environment flag closes that hole while keeping local development simple.
 
-## 6. Deployment: Static Frontend on Freebuff, Separate Node API
+## 6. Deployment: Freebuff Worker API (D1) for Live URL, Express + MongoDB Local
 
-**Decision:** Deploy the built React frontend to Freebuff Sites and keep the Express + MongoDB API as a separately hosted Node process.
+**Decision:** Deploy the React frontend to Freebuff Sites with a Worker API (`worker.js`) backed by the site's D1 database. Keep the Express + MongoDB API in `server/` as the local MERN backend.
 
 **Why Chosen:**
 - Freebuff Sites hosts static assets and edge Workers only; it cannot run Express/Node servers, MongoDB, or persistent processes.
-- The site's Worker serves the Vite `dist/` assets and answers `/api/*` with a JSON `503` so the SPA never mistakes an HTML fallback for an API response.
-- When the API is hosted elsewhere, setting `VITE_API_URL` points the frontend at it.
+- Without an API, live sign-up and login failed with HTTP `503`. The Worker now implements the same `/api` routes against `env.DB` (D1), so the live URL works with no separate server.
+- The frontend already sends `mock-token-<uid>` in mock-auth mode, so the Worker accepts these tokens. Real auth still needs Firebase keys and token verification.
+- For a pure MERN deployment, host `server/` on a Node host with MongoDB Atlas and set `VITE_API_URL`.
+- Vercel serves the production frontend and uses one Vercel Function (`api/index.js`) to proxy `/api/*` to the Freebuff Worker API. This keeps login and data working on Vercel without hosting MongoDB there. The Hobby plan allows at most 12 Serverless Functions, so a single proxy function is used with a rewrite in `vercel.json`.
