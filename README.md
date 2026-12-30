@@ -122,7 +122,6 @@ flowchart LR
 ```
 
 - **Vercel** (https://splitease-ashen.vercel.app) serves the Vite build. `vercel.json` rewrites `/api/*` to `api/index.js`, which forwards requests to the Freebuff Worker API.
-- **Freebuff Worker** (https://splitease-m14yuv.freebuff.site) serves the same frontend and handles `/api/*` with D1 storage. Tables are created automatically on the first API request.
 - **Local / Node hosting** uses the Express + MongoDB API in `server/`.
 
 ### Project structure
